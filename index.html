@@ -65,7 +65,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .chk:last-child{border-bottom:0}
 .chk .box{width:28px;height:28px;flex:none;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;color:transparent}
 .chk.on .box{background:var(--done);border-color:var(--done);color:#fff}
-.chk.on span:last-child{color:var(--muted);text-decoration:line-through}
+.chk.on span:nth-child(2){color:var(--muted);text-decoration:line-through}
+.help{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--accent);font-weight:800;font-size:17px;cursor:pointer}
 .wulabel{font-size:13px;font-weight:700;margin-top:10px;color:var(--wu)}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 0 calc(6px + env(safe-area-inset-bottom));z-index:20}
 nav button{flex:1;background:none;border:0;color:var(--muted);font:inherit;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;cursor:pointer}
@@ -167,6 +168,70 @@ const DEFAULT_PROGRAM = { version: 1, days: [
     { id:'SS3', label:'SS3', rest:70, exercises:[ E('Goblet squat',3,10,15), E('Pec fly machine',3,10,15) ] },
     { id:'SS4', label:'SS4', rest:70, exercises:[ E('Farmer carry',2,30,45,{metric:'sec',note:'Weight per hand, log seconds'}), E('Decline-bench crunch',2,10,15,{bw:true}) ] } ] }
 ] };
+
+/* ============ How-to guides ============ */
+// steps: how to do it; cue: what to focus on; avoid: common mistake
+const G = (steps, cue, avoid) => ({ steps, cue, avoid });
+const GUIDES = {
+  'kettlebell-swing': G(['Stand with feet a bit wider than hips, bell about a foot in front of you.', 'Hinge at the hips, grab the bell and hike it back between your legs like a football snap.', 'Snap your hips forward hard so the bell floats to chest height. Arms just guide it.', 'Let it fall back, hinge again and repeat.'], 'It is a hip hinge, not a squat. Power comes from the hips and glutes.', 'Lifting with the arms or rounding the lower back.'),
+  'med-ball-chest-pass': G(['Stand about 1–2 m from a solid wall, ball at your chest, elbows out.', 'Step forward and push the ball into the wall as fast as you can.', 'Catch it on the rebound, reset, repeat.'], 'Throw explosively every rep. Use a light ball (3–5 kg).', 'Using a ball so heavy the throw is slow.'),
+  'smith-machine-squat': G(['Set the bar at upper-chest height. Step under so it rests on your upper back, not your neck.', 'Feet shoulder-width, a little in front of the bar. Unrack by twisting the bar.', 'Sit down and back until thighs are about parallel, knees tracking over toes.', 'Drive up through the whole foot. Re-rack by twisting the bar onto the hooks.'], 'Chest up, brace your core before each rep.', 'Knees caving in, or heels lifting.'),
+  'assisted-chin-up': G(['Set the assistance weight. More weight on the stack = more help.', 'Kneel or stand on the pad, grip the handles palms facing you, shoulder-width.', 'Pull until your chin is over the handles, squeezing your shoulder blades down.', 'Lower slowly to straight arms.'], 'Lead with your chest. Lower the assistance as you get stronger.', 'Half reps or swinging.'),
+  'db-bench-press': G(['Sit on a flat bench with dumbbells on your thighs, then lie back and kick them up to your chest.', 'Press up until arms are straight, dumbbells over your shoulders.', 'Lower slowly to the sides of your chest, elbows about 45° from your body.', 'Press back up.'], 'Shoulder blades pinched back and down, feet flat on the floor.', 'Elbows flared straight out to the sides.'),
+  'cable-row': G(['Sit at the cable row (or kneel at a low cable) with a V-handle, back tall.', 'Pull the handle to your lower ribs, squeezing shoulder blades together.', 'Pause, then let the arms extend slowly without rounding forward.'], 'Think "elbows back", not "hands back".', 'Rocking the torso to swing the weight.'),
+  'leg-extension': G(['Adjust the back pad so your knees line up with the machine pivot, ankle pad just above your feet.', 'Straighten your legs fully and squeeze the thighs for a second.', 'Lower slowly, about 2–3 seconds.'], 'Controlled reps. Hold the handles to stay seated.', 'Kicking the weight up with momentum.'),
+  'rear-delt-fly-machine': G(['On the pec-fly/rear-delt machine, sit facing the pad. Set the handles to the rear-delt position (back).', 'Grab the handles with arms straight out in front, slight bend at the elbows.', 'Sweep your arms back in a wide arc until they are in line with your body.', 'Return slowly.'], 'Lead with the elbows and keep the shoulders down, away from the ears.', 'Shrugging or going too heavy.'),
+  'pallof-press': G(['Set a cable handle at chest height. Stand side-on to the machine, feet hip-width.', 'Hold the handle at your chest with both hands, step out until there is tension.', 'Press the handle straight out and hold 1–2 seconds, resisting the twist.', 'Bring it back to your chest. Do all reps, then face the other way.'], 'This is an anti-rotation exercise: nothing should move except your arms.', 'Letting the torso turn toward the machine.'),
+  'db-curl': G(['Stand tall with a dumbbell in each hand, palms forward.', 'Curl up, keeping your elbows by your sides.', 'Squeeze at the top, lower slowly.'], 'Elbows stay pinned. Weight per dumbbell.', 'Swinging the body to lift.'),
+  'box-step-up-drive': G(['Stand facing a box at about knee height (lower to start).', 'Place one whole foot on the box and drive up fast, bringing the other knee up high.', 'Step back down under control. Do all reps on one leg, then switch.'], 'Push through the heel on the box. Explosive up, slow down.', 'Pushing off the back foot on the floor.'),
+  'med-ball-slam': G(['Stand with feet hip-width, slam ball (the soft, non-bouncy one) overhead.', 'Rise onto your toes, then throw it into the floor in front of you as hard as you can.', 'Squat down to pick it up and repeat.'], 'Use your whole body, abs included.', 'Using a bouncy med ball, which can bounce back into your face.'),
+  'db-romanian-deadlift': G(['Stand with dumbbells in front of your thighs, knees slightly bent.', 'Push your hips back, sliding the dumbbells down your thighs, back flat.', 'Go until you feel a strong hamstring stretch (usually just below the knees).', 'Drive the hips forward to stand up and squeeze your glutes.'], 'Hips go back, not down. Weights stay close to your legs.', 'Rounding the back to reach lower.'),
+  'hammer-shoulder-press': G(['Adjust the seat so the handles start around shoulder height.', 'Press up until arms are nearly straight.', 'Lower slowly back to shoulder level.'], 'Back flat against the pad, core braced.', 'Arching the lower back off the pad.'),
+  'seated-leg-press': G(['Sit with your back flat on the pad, feet shoulder-width in the middle of the platform.', 'Release the safety and lower until your knees are around 90°.', 'Press back up without locking your knees.'], 'Keep your lower back and hips on the seat.', 'Going so deep your hips roll off the pad.'),
+  'lat-pulldown': G(['On a cable station with a lat bar, kneel or sit facing the cable, grip slightly wider than shoulders.', 'Lean back slightly and pull the bar to your upper chest.', 'Control it back up to straight arms.'], 'Pull the elbows down to your pockets.', 'Pulling behind the neck or yanking with the body.'),
+  'hip-thrust-machine': G(['Sit in the Booty Builder with the pad across your hips and your upper back on the bench pad.', 'Feet flat, about hip-width, shins vertical at the top.', 'Drive hips up until your body is flat from knees to shoulders. Squeeze the glutes for a second.', 'Lower under control.'], 'Chin tucked, ribs down. Glutes do the work.', 'Over-arching the lower back at the top.'),
+  '45-back-extension': G(['Set the pad just below your hip bones, heels under the foot pads.', 'Cross your arms on your chest and hinge down at the hips.', 'Rise until your body is in a straight line, squeezing the glutes.'], 'Hinge from the hips. Hold a plate to make it harder.', 'Hyper-extending (leaning back) at the top.'),
+  'seated-leg-curl': G(['Line your knees up with the machine pivot, lower pad just above your heels, lap pad snug on your thighs.', 'Curl your heels down and back as far as you can.', 'Return slowly.'], 'Slow lowering phase, 2–3 seconds.', 'Lifting the hips off the seat.'),
+  'cable-triceps-pushdown': G(['Set a rope or bar at the top of the cable. Stand close, elbows at your sides.', 'Push down until arms are straight. Spread the rope at the bottom.', 'Let it come back up to about chest level.'], 'Elbows stay fixed by your sides.', 'Leaning over the cable and using your body weight.'),
+  'med-ball-rotational-throw': G(['Stand side-on to a solid wall, about 1 m away, holding a med ball at your hip.', 'Rotate away, then whip your hips and torso around to throw the ball into the wall.', 'Catch it and repeat. Do all reps, then switch sides.'], 'The power starts from the back foot and hips, not the arms.', 'Twisting only through the lower back.'),
+  'low-box-jump': G(['Stand in front of a low box (30–45 cm is plenty).', 'Swing your arms, dip, and jump onto the box, landing softly with both feet.', 'Stand up fully, then step down (don’t jump down).'], 'Land quiet and soft, knees over toes.', 'Using a box so high you have to tuck your knees to make it.'),
+  'db-split-squat': G(['Hold dumbbells at your sides and take a long step: one foot forward, back foot on its toes.', 'Lower straight down until the back knee nearly touches the floor.', 'Push through the front foot to come up. Finish all reps on one side, then switch.'], 'Torso tall, front knee tracks over the toes.', 'Short stance that drives the front knee way past the toes.'),
+  'incline-db-press': G(['Set the bench to about 30°. Sit with dumbbells on your thighs, lie back and kick them up.', 'Press up over your upper chest.', 'Lower slowly to the sides of your upper chest.'], 'Shoulder blades back and down.', 'Setting the bench too steep. Above 45° turns it into a shoulder press.'),
+  '1-arm-db-row': G(['Put one knee and hand on a flat bench, back flat. Dumbbell in the other hand.', 'Row the dumbbell toward your hip, elbow close to your body.', 'Lower slowly to a full stretch. Finish all reps, then switch.'], 'Pull toward the hip, not the shoulder.', 'Twisting the torso to heave the weight up.'),
+  'cable-face-pull': G(['Set a rope at upper-chest to face height. Grip it thumbs back toward you.', 'Pull the rope toward your face, splitting it apart, elbows high.', 'Finish like a "double biceps" pose, then return slowly.'], 'Light weight, high-quality reps. Great for posture.', 'Going heavy and leaning back.'),
+  'goblet-squat': G(['Hold one dumbbell or kettlebell vertically against your chest.', 'Feet a little wider than shoulders, toes slightly out.', 'Squat down between your heels, elbows inside your knees.', 'Stand up through the whole foot.'], 'Chest up, keep the weight touching your chest.', 'Heels lifting or the back rounding at the bottom.'),
+  'pec-fly-machine': G(['Set the handles to the pec-fly position (front). Seat height so handles are at chest level.', 'With a slight elbow bend, bring the handles together in front of your chest.', 'Squeeze, then open slowly until you feel a stretch.'], 'Hug a big tree. The movement is at the shoulders, not the elbows.', 'Turning it into a press by bending the elbows.'),
+  'farmer-carry': G(['Pick up a heavy dumbbell or kettlebell in each hand (deadlift them up safely).', 'Stand tall, shoulders back, and walk with short, steady steps.', 'Walk for the target time, then set them down carefully.'], 'Tall posture, tight grip, don’t let the weights swing.', 'Leaning to one side or shrugging.'),
+  'decline-bench-crunch': G(['Hook your feet under the pads on the decline bench, lie back.', 'Hands across your chest, curl your shoulders up, rolling your spine off the bench.', 'Lower slowly, stopping before your back is flat to keep tension.'], 'Curl up, don’t just hinge at the hips. Start with a low decline.', 'Pulling on your neck with your hands.')
+};
+const WARM_GUIDES = [
+  [/rower|bike/i, 'Rower or bike', G(['Easy pace for 2 minutes, then build to moderate for 3 minutes.', 'Rower: push with the legs first, then lean back, then pull with the arms.'], 'You should be warm and slightly breathing harder, not tired.', 'Going too hard. This is just to raise your temperature.'), 'rowing machine technique'],
+  [/cat-cow/i, 'Cat-cow', G(['On hands and knees, hands under shoulders, knees under hips.', 'Breathe in: let your belly drop, chest and head lift (cow).', 'Breathe out: round your back up toward the ceiling, tuck your chin (cat).', 'Move slowly, 8 times.'], 'Move one vertebra at a time.', ''), 'cat cow stretch'],
+  [/thoracic/i, 'Thoracic rotations', G(['On hands and knees, put one hand behind your head.', 'Rotate that elbow down toward the opposite wrist, then up toward the ceiling, following it with your eyes.', '8 per side.'], 'Keep hips still. The turning is in the upper back.', ''), 'quadruped thoracic rotation'],
+  [/hip circles/i, 'Hip circles', G(['Stand on one leg (hold something for balance).', 'Lift the other knee to hip height and draw big slow circles outward, then inward.', '10 per side.'], 'Big, controlled circles.', ''), 'standing hip circles mobility'],
+  [/leg swings/i, 'Leg swings', G(['Hold a wall or rack for balance.', 'Swing one leg forward and back, gradually higher, 10 times.', 'Then face the wall and swing it side to side across your body. Switch legs.'], 'Relaxed, rhythmic swings. Stay tall.', ''), 'leg swings warm up'],
+  [/pull-apart/i, 'Band pull-aparts', G(['Hold a light resistance band in front of you at shoulder height, hands shoulder-width.', 'Pull the band apart until it touches your chest, squeezing your shoulder blades.', 'Return slowly. 15 reps.'], 'Arms straight, shoulders down.', ''), 'band pull apart'],
+  [/arm circles/i, 'Arm circles', G(['Arms straight out to the sides.', 'Small circles forward, growing bigger, then reverse.'], 'Easy alternative if no band is around.', ''), 'arm circles warm up'],
+  [/glute bridge/i, 'Glute bridges', G(['Lie on your back, knees bent, feet flat and hip-width.', 'Push through your heels to lift your hips until your body is straight from knees to shoulders.', 'Squeeze the glutes for a second, lower. 12 reps.'], 'Squeeze the glutes, don’t arch the lower back.', ''), 'glute bridge'],
+  [/bodyweight squat/i, 'Bodyweight squats', G(['Feet shoulder-width, arms in front for balance.', 'Sit down and back as deep as comfortable, chest up.', 'Stand up. 10 easy reps.'], 'Smooth, full range.', ''), 'bodyweight squat form'],
+  [/hinge drill|dowel/i, 'Hip hinge drill', G(['Hold a dowel or broomstick along your spine, touching head, upper back and tailbone.', 'Push your hips back and lean forward, keeping all three contact points on the stick.', 'Stand up by driving the hips forward. 10 reps.'], 'If the stick leaves your back, you are rounding.', ''), 'hip hinge dowel drill'],
+  [/reverse lunge/i, 'Reverse lunges', G(['Stand tall, step one foot back and lower the back knee toward the floor.', 'Push through the front foot to return. Alternate, 6 per leg.'], 'Torso upright, controlled.', ''), 'reverse lunge form']
+];
+const ytLink = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+function guideHtml(title, g, query) {
+  return `<h2>${esc(title)}</h2>
+    ${g ? `<ol style="padding-left:20px;margin:10px 0">${g.steps.map(s => `<li style="margin:6px 0">${esc(s)}</li>`).join('')}</ol>
+    <div class="last"><b>Focus:</b> ${esc(g.cue)}</div>${g.avoid ? `<div class="last"><b>Avoid:</b> ${esc(g.avoid)}</div>` : ''}`
+    : `<div class="last muted">No written guide for this one yet. The video search below will show you how.</div>`}
+    <a class="btn primary block" style="text-align:center;text-decoration:none" href="${ytLink(query)}" target="_blank" rel="noopener">▶ Watch video tutorials</a>
+    <button class="btn block" data-action="close">Close</button>`;
+}
+function exGuide(exId, name) { openModal(guideHtml(name, GUIDES[exId], name + ' proper form tutorial')); }
+function warmGuide(text) {
+  const parts = WARM_GUIDES.filter(([re]) => re.test(text));
+  if (!parts.length) return openModal(guideHtml(text, null, text + ' how to'));
+  openModal(parts.map(([, t, g, q]) => guideHtml(t, g, q).replace(/<button class="btn block" data-action="close">Close<\/button>/, '')).join('<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">') + `<button class="btn block" data-action="close">Close</button>`);
+}
 
 /* ============ State ============ */
 const S = {
@@ -273,7 +338,7 @@ function viewToday() {
     ${d.startedAt ? '' : `<select data-change="switchday" aria-label="Switch day" style="padding:8px">${dayOpts}</select>`}</div>`;
 
   // Warm-up
-  const checks = day.warmup.map((t, i) => `<div class="chk ${d.checks[i] ? 'on' : ''}" data-action="wcheck" data-i="${i}"><span class="box">✓</span><span>${esc(t)}</span></div>`).join('');
+  const checks = day.warmup.map((t, i) => `<div class="chk ${d.checks[i] ? 'on' : ''}" data-action="wcheck" data-i="${i}"><span class="box">✓</span><span style="flex:1">${esc(t)}</span><button class="help" data-action="wguide" data-i="${i}" aria-label="How to">?</button></div>`).join('');
   const wuRows = d.rows.filter(r => r.group === 'WU');
   const wuEx = [...new Set(wuRows.map(r => r.exId))];
   let wuHtml = '';
@@ -297,7 +362,7 @@ function viewToday() {
       const last = lastPerf(ex.id);
       const ph = {}; if (last) last.sets.forEach(x => ph[keyOf(x)] = x);
       h += `<div class="ex"><div class="exhead"><span class="tag">${g.id === 'P' ? 'P' : g.label.replace('SS', '')}${'ab'[idx] || idx + 1}</span>
-        <div class="exname">${esc(ex.name)}</div><button class="btn sm" data-action="swap" data-ex="${base.id}">Swap</button></div>
+        <div class="exname">${esc(ex.name)}</div><button class="btn sm" data-action="guide" data-ex="${ex.id}" data-name="${esc(ex.name)}">How to</button><button class="btn sm" data-action="swap" data-ex="${base.id}">Swap</button></div>
         <div class="meta">${ex.sets} × ${ex.repMin}–${ex.repMax} ${ex.metric === 'sec' ? 'sec' : 'reps'}${ex.sided ? ' per side' : ''}${ex.note ? ' · ' + esc(ex.note) : ''}</div>
         ${lastLine(ex, last, g.id === 'P')}${suggestion(ex, last)}
         ${setHeader(ex)}${rows.map(r => rowHtml(r, ex, ph)).join('')}
@@ -649,6 +714,8 @@ const actions = {
     S.draft.rows.splice(idx, 0, mkRow(ex, 'WU', n, null, true)); touch(); render();
   },
   swap(el) { swapForm(el.dataset.ex); },
+  guide(el) { exGuide(el.dataset.ex, el.dataset.name); },
+  wguide(el) { warmGuide(dayById(S.draft.dayId).warmup[+el.dataset.i] || ''); },
   doswap(el) {
     const baseId = el.dataset.ex, name = $('#sw-name').value.trim(); if (!name) return;
     const perm = $('#sw-perm').checked; const day = dayById(S.draft.dayId);
