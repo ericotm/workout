@@ -221,13 +221,18 @@ const WARM_GUIDES = [
   [/hinge drill|dowel/i, 'Hip hinge drill', G(['Hold a dowel or broomstick along your spine, touching head, upper back and tailbone.', 'Push your hips back and lean forward, keeping all three contact points on the stick.', 'Stand up by driving the hips forward. 10 reps.'], 'If the stick leaves your back, you are rounding.', ''), 'hip hinge dowel drill'],
   [/reverse lunge/i, 'Reverse lunges', G(['Stand tall, step one foot back and lower the back knee toward the floor.', 'Push through the front foot to return. Alternate, 6 per leg.'], 'Torso upright, controlled.', ''), 'reverse lunge form']
 ];
-const ytLink = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+const ytLink = q => {
+  const url = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+  // On Android, hand the link to Brave so it opens in the browser instead of the YouTube app; falls back to the normal link if Brave is missing.
+  return IS_ANDROID ? 'intent://' + url.slice(8) + '#Intent;scheme=https;package=com.brave.browser;S.browser_fallback_url=' + encodeURIComponent(url) + ';end' : url;
+};
 function guideHtml(title, g, query) {
   return `<h2>${esc(title)}</h2>
     ${g ? `<ol style="padding-left:20px;margin:10px 0">${g.steps.map(s => `<li style="margin:6px 0">${esc(s)}</li>`).join('')}</ol>
     <div class="last"><b>Focus:</b> ${esc(g.cue)}</div>${g.avoid ? `<div class="last"><b>Avoid:</b> ${esc(g.avoid)}</div>` : ''}`
     : `<div class="last muted">No written guide for this one yet. The video search below will show you how.</div>`}
-    <a class="btn primary block" style="text-align:center;text-decoration:none" href="${ytLink(query)}" target="_blank" rel="noopener">▶ Watch on YouTube</a>
+    <a class="btn primary block" style="text-align:center;text-decoration:none" href="${ytLink(query)}" ${IS_ANDROID ? '' : 'target="_blank" '}rel="noopener">▶ Watch in Brave</a>
     <button class="btn block" data-action="copysearch" data-q="${esc(query)}">Copy search for CleanTube</button>
     <button class="btn block" data-action="close">Close</button>`;
 }
