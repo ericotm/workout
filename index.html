@@ -243,7 +243,7 @@ const S = {
   program: load(K.program, null) || JSON.parse(JSON.stringify(DEFAULT_PROGRAM)),
   sessions: load(K.sessions, []),
   activities: load(K.activities, []),
-  settings: Object.assign({ unit:'kg', theme:'auto', sound:true, vibrate:true }, load(K.settings, {})),
+  settings: Object.assign({ unit:'kg', theme:'auto', sound:true, vibrate:true, transition:20 }, load(K.settings, {})),
   draft: load(K.draft, null),
   histOpen: null, progEx: null, progMetric: 'top', preview: null
 };
@@ -341,7 +341,7 @@ function viewToday() {
   if (S.preview && S.preview !== d.dayId) return h + viewPreview(dayById(S.preview), day);
   h += `<div class="dayhead"><div><div class="eyebrow">${d.startedAt ? 'In progress · started ' + fmtTime(d.startedAt) : (doneToday.length ? 'Up next' : 'Today')}</div>
     <h1>${esc(day.name)} <span class="muted">· ${esc(day.focus)}</span></h1></div>
-    </div>`;
+    <button class="btn sm" data-action="manualtimer" aria-label="Start a timer">⏱ Timer</button></div>`;
   if (!d.startedAt && d.dayId !== nxt) h += `<div class="small muted" style="margin:0 2px 6px">Next in your rotation is ${esc(dayById(nxt).name)}. Training this one instead is fine.</div>`;
 
   // Warm-up
@@ -534,7 +534,9 @@ function viewSettings() {
   <div class="card"><div class="sechead"><span>Units</span>${seg('unit', [['kg', 'kg'], ['lb', 'lb']])}</div>
   <div class="sechead"><span>Theme</span>${seg('theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']])}</div>
   <div class="sechead"><span>Timer beep</span>${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
-  <div class="sechead"><span>Timer vibration</span>${seg('vibrate', [[true, 'On'], [false, 'Off']])}</div></div>
+  <div class="sechead"><span>Timer vibration</span>${seg('vibrate', [[true, 'On'], [false, 'Off']])}</div>
+  <div class="sechead"><span>Switch time between paired exercises</span>${seg('transition', [[0, 'Off'], [15, '15s'], [20, '20s'], [30, '30s']])}</div>
+  <div class="small muted">After the first exercise of a pair, a short timer gives you time to move to the second one. The full rest timer starts after the second.</div></div>
   <div class="card"><h2>Program</h2><div class="small muted" style="margin:4px 0 8px">Rename an exercise to swap it. Its history starts fresh under the new name. Days rotate A → B → C no matter which weekday you train.</div>`;
   S.program.days.forEach((d, di) => {
     h += `<details><summary>${esc(d.name)} · ${esc(d.focus)}</summary>
@@ -608,9 +610,9 @@ function beep() {
 }
 function alarm() { beep(); if (S.settings.vibrate && navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]); }
 const remaining = () => T.paused != null ? T.paused : T.end - Date.now();
-function startTimer(sec, label) {
+function startTimer(sec, label, kind) {
   ensureAudio();
-  T = { end: Date.now() + sec * 1000, paused: null, total: sec * 1000, fired: false, label };
+  T = { end: Date.now() + sec * 1000, paused: null, total: sec * 1000, fired: false, label, kind: kind || 'Rest' };
   buildTimer(); tick();
 }
 function buildTimer() {
@@ -627,7 +629,7 @@ function tick() {
   if (ms < -120000) { T = null; $('#timer').hidden = true; return; }
   const s = Math.ceil(Math.abs(ms) / 1000);
   const txt = (ms < 0 ? '+' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-  const label = ms <= 0 ? 'Rest over · next round!' : `Rest · ${T.label}${T.paused != null ? ' · paused' : ''}`;
+  const label = ms <= 0 ? (T.kind === 'Go' ? 'Go! ' + T.label : T.kind === 'Timer' ? 'Time!' : 'Rest over · next round!') : `${T.kind === 'Go' ? 'Switch' : T.kind} · ${T.label}${T.paused != null ? ' · paused' : ''}`;
   const key = txt + label;
   if (key !== lastTimerText) {
     lastTimerText = key;
@@ -708,7 +710,9 @@ const actions = {
       const g = groupOf(r.group);
       if (g && !r.warmup && r.side !== 'L') {
         const exs = g.exercises.map(exInDraft);
-        if (exs[exs.length - 1].id === r.exId) startTimer(g.rest, `${g.id === 'P' ? 'Power' : g.label} set ${r.setNo}`);
+        const pos = exs.findIndex(x => x.id === r.exId);
+        if (pos === exs.length - 1) startTimer(g.rest, `${g.id === 'P' ? 'Power' : g.label} set ${r.setNo}`);
+        else if (pos >= 0 && +S.settings.transition > 0) startTimer(+S.settings.transition, `Next: ${exs[pos + 1].name}`, 'Go');
       }
     }
     rowEl.classList.toggle('done', r.done); touch();
@@ -738,6 +742,11 @@ const actions = {
     S.draft.rows.splice(idx, 0, mkRow(ex, 'WU', n, null, true)); touch(); render();
   },
   swap(el) { swapForm(el.dataset.ex); },
+  manualtimer() {
+    openModal(`<h2>Start a timer</h2><div class="grid2" style="margin-top:10px">${[30, 45, 60, 90, 120, 180].map(x => `<button class="btn big" data-action="runtimer" data-s="${x}">${fmtRest(x)}</button>`).join('')}</div>
+      <button class="btn block" data-action="close">Cancel</button>`);
+  },
+  runtimer(el) { closeModal(); startTimer(+el.dataset.s, fmtRest(+el.dataset.s), 'Timer'); },
   pickday(el) {
     const id = el.dataset.d;
     if (S.draft.startedAt) S.preview = id === S.draft.dayId ? null : id;
@@ -799,7 +808,7 @@ const actions = {
   hdelsession(el) { if (!confirm('Delete this whole session?')) return; S.sessions = S.sessions.filter(s => s.id !== el.dataset.id); saveSessions(); if (!S.draft.startedAt) S.draft = buildDraft(nextDayId()); render(); },
   metric(el) { S.progMetric = el.dataset.m; render(); },
   set(el) {
-    let v = el.dataset.v; if (v === 'true') v = true; else if (v === 'false') v = false;
+    let v = el.dataset.v; if (v === 'true') v = true; else if (v === 'false') v = false; else if (/^\d+$/.test(v)) v = +v;
     S.settings[el.dataset.k] = v; saveSettings(); applyTheme(); render();
   },
   resetprog() { if (!confirm('Reset the program to the coach default? Your history is kept.')) return; S.program = JSON.parse(JSON.stringify(DEFAULT_PROGRAM)); saveProgram(); if (!S.draft.startedAt) S.draft = buildDraft(nextDayId()); render(); },
