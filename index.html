@@ -27,6 +27,10 @@ h2{font-size:17px;margin:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0;box-shadow:var(--shadow)}
 .sechead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--accent)}
+.daysw{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--input);border-radius:12px;padding:4px;margin:4px 0 10px}
+.daysw button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:16px;padding:8px 4px;border-radius:9px;cursor:pointer;min-height:48px;line-height:1.1}
+.daysw button small{display:block;font-size:11px;font-weight:600;color:var(--accent)}
+.daysw button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .dayhead{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:6px 2px 4px}
 .banner{padding:12px 14px;border-radius:12px;background:var(--doneBg);color:var(--done);font-weight:600;margin:8px 0}
 .ex{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
@@ -241,7 +245,7 @@ const S = {
   activities: load(K.activities, []),
   settings: Object.assign({ unit:'kg', theme:'auto', sound:true, vibrate:true }, load(K.settings, {})),
   draft: load(K.draft, null),
-  histOpen: null, progEx: null, progMetric: 'top'
+  histOpen: null, progEx: null, progMetric: 'top', preview: null
 };
 const U = () => S.settings.unit;
 const toDisp = kg => kg == null ? '' : +(U() === 'lb' ? kg / KG_PER_LB : kg).toFixed(1);
@@ -332,10 +336,13 @@ function viewToday() {
   const doneToday = S.sessions.filter(s => s.date === todayStr());
   let h = '';
   if (doneToday.length && !d.startedAt) h += `<div class="banner">✓ ${doneToday.map(s => esc(s.dayName)).join(' + ')} done today. Rest day next. Here is your next session.</div>`;
-  const dayOpts = S.program.days.map(x => `<option value="${x.id}" ${x.id === d.dayId ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  const nxt = nextDayId(), shown = S.preview || d.dayId;
+  h += `<div class="daysw">${S.program.days.map(x => `<button data-action="pickday" data-d="${x.id}" class="${x.id === shown ? 'on' : ''}">${esc(x.name)}${x.id === nxt ? '<small>next up</small>' : (d.startedAt && x.id === d.dayId ? '<small>in progress</small>' : '<small>&nbsp;</small>')}</button>`).join('')}</div>`;
+  if (S.preview && S.preview !== d.dayId) return h + viewPreview(dayById(S.preview), day);
   h += `<div class="dayhead"><div><div class="eyebrow">${d.startedAt ? 'In progress · started ' + fmtTime(d.startedAt) : (doneToday.length ? 'Up next' : 'Today')}</div>
     <h1>${esc(day.name)} <span class="muted">· ${esc(day.focus)}</span></h1></div>
-    ${d.startedAt ? '' : `<select data-change="switchday" aria-label="Switch day" style="padding:8px">${dayOpts}</select>`}</div>`;
+    </div>`;
+  if (!d.startedAt && d.dayId !== nxt) h += `<div class="small muted" style="margin:0 2px 6px">Next in your rotation is ${esc(dayById(nxt).name)}. Training this one instead is fine.</div>`;
 
   // Warm-up
   const checks = day.warmup.map((t, i) => `<div class="chk ${d.checks[i] ? 'on' : ''}" data-action="wcheck" data-i="${i}"><span class="box">✓</span><span style="flex:1">${esc(t)}</span><button class="help" data-action="wguide" data-i="${i}" aria-label="How to">?</button></div>`).join('');
@@ -374,6 +381,23 @@ function viewToday() {
   h += `<button class="btn primary big block" data-action="finish">Finish workout</button>`;
   if (d.startedAt) h += `<button class="btn block danger" data-action="discard">Discard this workout</button>`;
   h += `<button class="btn block" data-action="activity">+ Log a walk, hike or run</button>`;
+  return h;
+}
+function viewPreview(pd, cur) {
+  let h = `<div class="banner" style="background:var(--soft);color:var(--accent)">Preview only. Your ${esc(cur.name)} workout is in progress. <button class="btn sm" data-action="pickday" data-d="${cur.id}" style="margin-left:6px">Back to workout</button></div>
+    <div class="dayhead"><div><div class="eyebrow">Preview</div><h1>${esc(pd.name)} <span class="muted">· ${esc(pd.focus)}</span></h1></div></div>
+    <div class="card"><div class="sechead"><h2>Warm-up</h2><span class="pill">~8 min</span></div>${pd.warmup.map(t => `<div class="chk"><span style="flex:1">${esc(t)}</span></div>`).join('')}</div>`;
+  for (const g of pd.groups) {
+    h += `<div class="card"><div class="sechead"><h2>${g.id === 'P' ? 'Power pair' : 'Superset ' + esc(g.label.replace('SS', ''))}</h2><span class="pill">rest ${fmtRest(g.rest)}</span></div>`;
+    g.exercises.forEach((ex, idx) => {
+      const last = lastPerf(ex.id);
+      h += `<div class="ex"><div class="exhead"><span class="tag">${g.id === 'P' ? 'P' : g.label.replace('SS', '')}${'ab'[idx] || idx + 1}</span><div class="exname">${esc(ex.name)}</div>
+        <button class="btn sm" data-action="guide" data-ex="${ex.id}" data-name="${esc(ex.name)}">How to</button></div>
+        <div class="meta">${ex.sets} × ${ex.repMin}–${ex.repMax} ${ex.metric === 'sec' ? 'sec' : 'reps'}${ex.sided ? ' per side' : ''}${ex.note ? ' · ' + esc(ex.note) : ''}</div>
+        ${last ? lastLine(ex, last, g.id === 'P') : ''}</div>`;
+    });
+    h += `</div>`;
+  }
   return h;
 }
 function setHeader(ex) {
@@ -714,6 +738,12 @@ const actions = {
     S.draft.rows.splice(idx, 0, mkRow(ex, 'WU', n, null, true)); touch(); render();
   },
   swap(el) { swapForm(el.dataset.ex); },
+  pickday(el) {
+    const id = el.dataset.d;
+    if (S.draft.startedAt) S.preview = id === S.draft.dayId ? null : id;
+    else { S.preview = null; if (id !== S.draft.dayId) S.draft = buildDraft(id); }
+    window.scrollTo(0, 0); render();
+  },
   guide(el) { exGuide(el.dataset.ex, el.dataset.name); },
   wguide(el) { warmGuide(dayById(S.draft.dayId).warmup[+el.dataset.i] || ''); },
   doswap(el) {
@@ -793,7 +823,7 @@ const changes = {
 
 document.addEventListener('click', e => {
   const n = e.target.closest('[data-nav]');
-  if (n) { S.view = n.dataset.nav; window.scrollTo(0, 0); render(); return; }
+  if (n) { S.view = n.dataset.nav; S.preview = null; window.scrollTo(0, 0); render(); return; }
   if (e.target.id === 'modal') { closeModal(); return; }
   const a = e.target.closest('[data-action]');
   if (a && actions[a.dataset.action]) actions[a.dataset.action](a, e);
