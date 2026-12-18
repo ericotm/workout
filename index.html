@@ -227,7 +227,8 @@ function guideHtml(title, g, query) {
     ${g ? `<ol style="padding-left:20px;margin:10px 0">${g.steps.map(s => `<li style="margin:6px 0">${esc(s)}</li>`).join('')}</ol>
     <div class="last"><b>Focus:</b> ${esc(g.cue)}</div>${g.avoid ? `<div class="last"><b>Avoid:</b> ${esc(g.avoid)}</div>` : ''}`
     : `<div class="last muted">No written guide for this one yet. The video search below will show you how.</div>`}
-    <a class="btn primary block" style="text-align:center;text-decoration:none" href="${ytLink(query)}" target="_blank" rel="noopener">▶ Watch video tutorials</a>
+    <a class="btn primary block" style="text-align:center;text-decoration:none" href="${ytLink(query)}" target="_blank" rel="noopener">▶ Watch on YouTube</a>
+    <button class="btn block" data-action="copysearch" data-q="${esc(query)}">Copy search for CleanTube</button>
     <button class="btn block" data-action="close">Close</button>`;
 }
 function exGuide(exId, name) { openModal(guideHtml(name, GUIDES[exId], name + ' proper form tutorial')); }
@@ -358,6 +359,7 @@ function viewToday() {
   h += `<div class="card"><div class="sechead"><h2>Warm-up</h2><span class="pill">~8 min</span></div>${checks}
     <div style="margin-top:10px" class="small muted">Ramp-up sets are tagged W and don’t count toward progress. Try about 50% × 8, then 75% × 4 of your first working weight.</div>
     ${wuHtml}
+    <div class="small" style="margin-top:12px;font-weight:600">Add a ramp-up set for:</div>
     <div class="rowbtns"><select data-id="wuex" style="flex:1;padding:8px;min-height:44px">${allEx.map(e => `<option value="${e.id}" ${e.id === (wuEx[0] || '') ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
     <button class="btn sm" data-action="addwu">+ W set</button></div></div>`;
 
@@ -742,6 +744,11 @@ const actions = {
     S.draft.rows.splice(idx, 0, mkRow(ex, 'WU', n, null, true)); touch(); render();
   },
   swap(el) { swapForm(el.dataset.ex); },
+  copysearch(el) {
+    const q = el.dataset.q, done = () => toast('Copied. Open CleanTube and paste it in search.');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(q).then(done, () => prompt('Copy this search:', q));
+    else prompt('Copy this search:', q);
+  },
   manualtimer() {
     openModal(`<h2>Start a timer</h2><div class="grid2" style="margin-top:10px">${[30, 45, 60, 90, 120, 180].map(x => `<button class="btn big" data-action="runtimer" data-s="${x}">${fmtRest(x)}</button>`).join('')}</div>
       <button class="btn block" data-action="close">Cancel</button>`);
