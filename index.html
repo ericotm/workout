@@ -41,7 +41,8 @@ h2{font-size:17px;margin:0}
 .meta{font-size:13px;color:var(--muted);margin:2px 0 6px}
 .last{font-size:13px;background:var(--input);border-radius:8px;padding:6px 8px;margin:6px 0}
 .sug{font-size:13px;font-weight:600;color:var(--accent);margin:4px 0}
-.sethdr,.set{display:grid;grid-template-columns:42px 1fr 1fr 46px 58px;gap:8px;align-items:center}
+.sethdr,.set{display:grid;grid-template-columns:48px 1fr 1fr 64px;gap:10px;align-items:center}
+button.setno{height:50px;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;font-size:16px;border-radius:10px;cursor:pointer;padding:0}
 .sethdr{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:6px 0 2px}
 .sethdr span{text-align:center}
 .set{margin:6px 0;border-radius:12px;padding:2px}
@@ -113,6 +114,10 @@ th{font-size:12px;color:var(--muted);font-weight:600}
 details summary{cursor:pointer;font-weight:700;padding:6px 0;min-height:36px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
+#toast.act{pointer-events:auto}
+#toast button{margin-left:10px;background:transparent;border:0;color:var(--accent);font:inherit;font-weight:800;padding:4px 6px;cursor:pointer}
+@keyframes fillflash{0%{background:var(--soft);box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+.num.filled{animation:fillflash 1.4s ease-out}
 .empty{text-align:center;color:var(--muted);padding:30px 10px}
 </style>
 </head>
@@ -316,16 +321,24 @@ function lastLine(ex, last, power) {
     .map(x => (x.side ? `<b>${x.side}</b> ` : '') + fmtSet(x, ex));
   return `<div class="last"><span class="muted">Last (${fmtShort(last.date)}):</span> ${parts.join(' · ')}</div>`;
 }
+function hitAllTop(ex, last) {
+  return !!last && last.sets.length >= ex.sets * (ex.sided ? 2 : 1) && last.sets.every(x => x.reps >= ex.repMax);
+}
+// Weight to pre-fill for one set: last time's, moved one step when every set hit the top of the range.
+function nextWeight(ex, last, kg) {
+  if (kg == null || !hitAllTop(ex, last)) return kg;
+  const inc = U() === 'lb' ? 5 * KG_PER_LB : 2.5;
+  return ex.assisted ? Math.max(0, kg - inc) : kg + inc;
+}
 function suggestion(ex, last) {
   if (!last) return '';
-  const sides = ex.sided ? 2 : 1;
-  const hitAll = last.sets.length >= ex.sets * sides && last.sets.every(x => x.reps >= ex.repMax);
+  const hitAll = hitAllTop(ex, last);
   const inc = U() === 'lb' ? '5 lb' : '2.5 kg';
   if (hitAll) {
-    if (ex.assisted) return `<div class="sug">▼ Hit ${ex.repMax} on every set. Use less assistance today.</div>`;
-    if (ex.metric === 'sec') return `<div class="sug">▲ Hit ${ex.repMax}s on every set. Go heavier today.</div>`;
+    if (ex.assisted) return `<div class="sug">▼ Hit ${ex.repMax} on every set. Use less assistance today (already filled in). Type your reps.</div>`;
+    if (ex.metric === 'sec') return `<div class="sug">▲ Hit ${ex.repMax}s on every set. Go heavier today (already filled in). Type your time.</div>`;
     if (ex.bw && last.sets.every(x => x.weightKg == null)) return `<div class="sug">▲ Hit ${ex.repMax} on every set. Add a little load today.</div>`;
-    return `<div class="sug">▲ Hit ${ex.repMax} on every set. Add weight today (about +${inc}).</div>`;
+    return `<div class="sug">▲ Hit ${ex.repMax} on every set. Add weight today (+${inc}, already filled in). Type your reps.</div>`;
   }
   return `<div class="sug muted">Same weight. Aim to beat last time by a rep, ${ex.repMin}–${ex.repMax} ${ex.metric === 'sec' ? 'sec' : 'reps'}.</div>`;
 }
@@ -337,10 +350,14 @@ function render() {
   $('#app').innerHTML = v();
 }
 
+function unbackedCount() { const lb = S.settings.lastBackup || ''; return S.sessions.filter(s => (s.finishedAt || '') > lb).length; }
+function backupDue() { const n = unbackedCount(); return n >= 5 && n >= (S.settings.backupSnoozeAt || 0) + 3; }
 function viewToday() {
   const d = S.draft, day = dayById(d.dayId);
   const doneToday = S.sessions.filter(s => s.date === todayStr());
   let h = '';
+  if (!d.startedAt && backupDue()) h += `<div class="card" style="border-color:var(--accent)"><b>Back up your workouts</b><div class="small muted" style="margin:4px 0 8px">${unbackedCount()} workouts are saved only on this phone. A backup file keeps them safe if the phone or browser data is lost.</div>
+    <div class="rowbtns"><button class="btn primary" data-action="backup">Back up now</button><button class="btn" data-action="snoozebackup">Later</button></div></div>`;
   if (doneToday.length && !d.startedAt) h += `<div class="banner">✓ ${doneToday.map(s => esc(s.dayName)).join(' + ')} done today. Rest day next. Here is your next session.</div>`;
   const nxt = nextDayId(), shown = S.preview || d.dayId;
   h += `<div class="daysw">${S.program.days.map(x => `<button data-action="pickday" data-d="${x.id}" class="${x.id === shown ? 'on' : ''}">${esc(x.name)}${x.id === nxt ? '<small>next up</small>' : (d.startedAt && x.id === d.dayId ? '<small>in progress</small>' : '<small>&nbsp;</small>')}</button>`).join('')}</div>`;
@@ -362,7 +379,7 @@ function viewToday() {
   }
   const allEx = day.groups.flatMap(g => g.exercises.map(e => exInDraft(e)));
   h += `<div class="card"><div class="sechead"><h2>Warm-up</h2><span class="pill">~8 min</span></div>${checks}
-    <div style="margin-top:10px" class="small muted">Ramp-up sets are tagged W and don’t count toward progress. Try about 50% × 8, then 75% × 4 of your first working weight.</div>
+    <div style="margin-top:10px" class="small muted">Ramp-up sets are tagged W and don’t count toward progress. Try about 50% × 8, then 75% × 4 of your first working weight. To mark any other set as a warm-up, tap its set number.</div>
     ${wuHtml}
     <div class="small" style="margin-top:12px;font-weight:600">Add a ramp-up set for:</div>
     <div class="rowbtns"><select data-id="wuex" style="flex:1;padding:8px;min-height:44px">${allEx.map(e => `<option value="${e.id}" ${e.id === (wuEx[0] || '') ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
@@ -374,7 +391,8 @@ function viewToday() {
       const ex = exInDraft(base);
       const rows = d.rows.filter(r => r.group === g.id && r.exId === ex.id);
       const last = lastPerf(ex.id);
-      const ph = {}; if (last) last.sets.forEach(x => ph[keyOf(x)] = x);
+      const up = hitAllTop(ex, last), ph = {};
+      if (last) last.sets.forEach(x => ph[keyOf(x)] = up ? { weightKg: nextWeight(ex, last, x.weightKg), reps: null } : x);
       h += `<div class="ex"><div class="exhead"><span class="tag">${g.id === 'P' ? 'P' : g.label.replace('SS', '')}${'ab'[idx] || idx + 1}</span>
         <div class="exname">${esc(ex.name)}</div><button class="btn sm" data-action="guide" data-ex="${ex.id}" data-name="${esc(ex.name)}">How to</button><button class="btn sm" data-action="swap" data-ex="${base.id}">Swap</button></div>
         <div class="meta">${ex.sets} × ${ex.repMin}–${ex.repMax} ${ex.metric === 'sec' ? 'sec' : 'reps'}${ex.sided ? ' per side' : ''}${ex.note ? ' · ' + esc(ex.note) : ''}</div>
@@ -408,17 +426,16 @@ function viewPreview(pd, cur) {
   return h;
 }
 function setHeader(ex) {
-  return `<div class="sethdr"><span>Set</span><span>${ex.assisted ? 'Assist ' : ''}${U()}</span><span>${ex.metric === 'sec' ? 'Sec' : 'Reps'}</span><span>W</span><span>Done</span></div>`;
+  return `<div class="sethdr"><span>Set</span><span>${ex.assisted ? 'Assist ' : ''}${U()}</span><span>${ex.metric === 'sec' ? 'Sec' : 'Reps'}</span><span>Done</span></div>`;
 }
 function rowHtml(r, ex, ph) {
   const p = ph[keyOf(r)] || {};
   const wPh = p.weightKg != null ? toDisp(p.weightKg) : (ex.bw ? 'BW' : '');
   const rPh = p.reps != null ? p.reps : '';
   return `<div class="set ${r.done ? 'done' : ''} ${r.warmup ? 'wu' : ''}" data-row="${r.id}">
-    <div class="setno">${r.warmup ? 'W' : r.setNo}${r.side ? `<small>${r.side}</small>` : ''}</div>
+    <button class="setno" data-action="togglew" aria-label="Set ${r.setNo}${r.side ? ' ' + r.side : ''}${r.warmup ? ', warm-up' : ''}. Tap to ${r.warmup ? 'count it as a working set' : 'mark as warm-up'}">${r.warmup ? 'W' : r.setNo}${r.side ? `<small>${r.side}</small>` : ''}</button>
     <input class="num" inputmode="decimal" enterkeyhint="next" data-field="weight" value="${r.weightKg == null ? '' : toDisp(r.weightKg)}" placeholder="${wPh}" data-ph="${p.weightKg != null ? toDisp(p.weightKg) : ''}" aria-label="Weight">
     <input class="num" inputmode="numeric" enterkeyhint="done" data-field="reps" value="${r.reps ?? ''}" placeholder="${rPh}" data-ph="${rPh}" aria-label="Reps">
-    <button class="wbtn ${r.warmup ? 'on' : ''}" data-action="togglew" aria-label="Warm-up set">W</button>
     <button class="check" data-action="check" aria-label="Mark done">✓</button></div>`;
 }
 
@@ -561,7 +578,7 @@ function viewSettings() {
     h += `</details>`;
   });
   h += `<button class="btn sm danger" data-action="resetprog" style="margin-top:8px">Reset program to coach default</button></div>
-  <div class="card"><h2>Data</h2><div class="small muted" style="margin:4px 0 8px">Everything is stored on this device only. Export a backup now and then.</div>
+  <div class="card"><h2>Data</h2><div class="small muted" style="margin:4px 0 8px">Everything is stored on this device only. Last backup: <b>${S.settings.lastBackup ? fmtDate(localDate(S.settings.lastBackup)) : 'never'}</b>${unbackedCount() ? ` · ${unbackedCount()} workouts since` : ''}.</div>
   <button class="btn block" data-action="csv">Export workouts (CSV)</button>
   <button class="btn block" data-action="csvact">Export activities (CSV)</button>
   <button class="btn block" data-action="backup">Download full backup (JSON)</button>
@@ -660,7 +677,13 @@ async function wakeLock() { try { if ('wakeLock' in navigator && !WL) { WL = awa
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (S.draft.startedAt) wakeLock(); tick(); } });
 
 /* ============ Actions ============ */
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg, undo) {
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('act', !!undo);
+  if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { undo(); t.classList.remove('show'); }; t.append(' ', b); }
+  t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2200);
+}
+function flash(el) { el.classList.remove('filled'); void el.offsetWidth; el.classList.add('filled'); }
+const ex_metric = r => (findEx(r.exId) || {}).metric || 'reps';
 function groupOf(gid) { return dayById(S.draft.dayId).groups.find(g => g.id === gid); }
 const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 function download(name, text, type) {
@@ -712,8 +735,11 @@ const actions = {
     r.done = !r.done;
     if (r.done) {
       const wi = rowEl.querySelector('[data-field=weight]'), ri = rowEl.querySelector('[data-field=reps]');
-      if (r.weightKg == null && wi.dataset.ph !== '') { r.weightKg = fromDisp(wi.dataset.ph); wi.value = wi.dataset.ph; }
-      if (r.reps == null && ri.dataset.ph !== '') { r.reps = parseInt(ri.dataset.ph); ri.value = ri.dataset.ph; }
+      if (r.reps == null && ri.dataset.ph === '') {
+        r.done = false; ri.focus(); toast(ex_metric(r) === 'sec' ? 'Type your time first' : 'Type your reps first'); return;
+      }
+      if (r.weightKg == null && wi.dataset.ph !== '') { r.weightKg = fromDisp(wi.dataset.ph); wi.value = wi.dataset.ph; flash(wi); }
+      if (r.reps == null && ri.dataset.ph !== '') { r.reps = parseInt(ri.dataset.ph); ri.value = ri.dataset.ph; flash(ri); }
       const g = groupOf(r.group);
       if (g && !r.warmup && r.side !== 'L') {
         const exs = g.exercises.map(exInDraft);
@@ -724,7 +750,11 @@ const actions = {
     }
     rowEl.classList.toggle('done', r.done); touch();
   },
-  togglew(el) { const r = findRow(el.closest('[data-row]').dataset.row); r.warmup = !r.warmup; touch(); render(); },
+  togglew(el) {
+    const r = findRow(el.closest('[data-row]').dataset.row);
+    const flip = () => { r.warmup = !r.warmup; touch(); render(); };
+    flip(); toast(r.warmup ? `Set ${r.setNo}${r.side || ''} marked as warm-up` : `Set ${r.setNo}${r.side || ''} counts as a working set`, flip);
+  },
   addset(el) {
     const { ex, g } = el.dataset; const rows = S.draft.rows.filter(r => r.exId === ex && r.group === g);
     const exo = rows[0] ? { id: ex, name: rows[0].exName } : findEx(ex);
@@ -825,7 +855,8 @@ const actions = {
   },
   resetprog() { if (!confirm('Reset the program to the coach default? Your history is kept.')) return; S.program = JSON.parse(JSON.stringify(DEFAULT_PROGRAM)); saveProgram(); if (!S.draft.startedAt) S.draft = buildDraft(nextDayId()); render(); },
   csv: exportCsv, csvact: exportActCsv,
-  backup() { download(`workout-backup-${todayStr()}.json`, JSON.stringify({ app: 'workout-tracker', schema: SCHEMA, exportedAt: new Date().toISOString(), program: S.program, sessions: S.sessions, activities: S.activities, settings: S.settings }, null, 1), 'application/json'); },
+  snoozebackup() { S.settings.backupSnoozeAt = unbackedCount(); saveSettings(); render(); },
+  backup() { S.settings.lastBackup = new Date().toISOString(); S.settings.backupSnoozeAt = 0; saveSettings(); setTimeout(() => { render(); toast('Backup saved to your Downloads'); }, 300); download(`workout-backup-${todayStr()}.json`, JSON.stringify({ app: 'workout-tracker', schema: SCHEMA, exportedAt: new Date().toISOString(), program: S.program, sessions: S.sessions, activities: S.activities, settings: S.settings }, null, 1), 'application/json'); },
   wipe() { if (!confirm('Erase ALL workouts, activities and settings on this device?')) return; if (!confirm('Really? This cannot be undone.')) return; Object.values(K).forEach(k => localStorage.removeItem(k)); location.reload(); }
 };
 const changes = {
